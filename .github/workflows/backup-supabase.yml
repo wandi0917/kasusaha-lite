@@ -39,6 +39,36 @@ jobs:
             exit 1
           fi
 
+      - name: Validate Session Pooler connection URI
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlsplit, unquote
+
+          value = os.environ["SUPABASE_DB_URL"]
+          try:
+              parsed = urlsplit(value)
+              username = unquote(parsed.username or "")
+              database = unquote(parsed.path.lstrip("/"))
+              port = parsed.port
+          except ValueError:
+              raise SystemExit("::error::SUPABASE_DB_URL bukan PostgreSQL URI yang valid.")
+
+          if parsed.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("::error::SUPABASE_DB_URL harus memakai skema postgresql://.")
+          if username != "postgres.flvdudmdltjjdjkdngbv":
+              raise SystemExit("::error::Username Session Pooler salah. Gunakan username postgres.flvdudmdltjjdjkdngbv; jangan gunakan postgres saja.")
+          if parsed.hostname != "aws-0-ap-southeast-1.pooler.supabase.com" or port != 5432 or database != "postgres":
+              raise SystemExit("::error::Host, port, atau database Session Pooler tidak sesuai proyek KasUsaha Lite.")
+          if not parsed.password:
+              raise SystemExit("::error::Password database pada SUPABASE_DB_URL belum diisi.")
+          print("Session Pooler URI valid. Kredensial tidak ditampilkan.")
+          PY
+
       - name: Prepare tools and folders
         shell: bash
         run: |
