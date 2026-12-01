@@ -239,3 +239,16 @@ Edge Function `employee-device-activation` kemudian dideploy sebagai version **5
 - Rekonsiliasi baseline penuh tetap diperlukan sebelum membangun database baru dari repository atau menjalankan rangkaian migrasi historis.
 
 **Status 24 November 2026:** migration history remote dan file lokal cocok untuk seluruh 60 file yang tersedia; 88 versi historis tetap perlu dipulihkan dari arsip tepercaya atau digantikan dengan baseline schema terkontrol yang diuji pada project terisolasi.
+
+
+## Rekonsiliasi ulang read-only — 1 Desember 2026
+
+Pemeriksaan ulang terhadap riwayat Supabase dan branch main menemukan:
+- Supabase mencatat **148** migrasi.
+- Repositori memiliki **60** file SQL migrasi.
+- Sebelum koreksi, 59 nama file cocok dengan versi remote dan satu file memakai prefix versi yang tidak cocok.
+- Migrasi remote `20261124093623` bernama `fix_employee_cross_device_identity_history_20261124`, sedangkan file lokal memakai prefix `20261124091800`.
+- Isi file lokal dibandingkan dengan definisi produksi untuk `private.kasusaha_employee_identity_user_ids(uuid)` dan `private.kasusaha_employee_same_identity_user(uuid,uuid)`; definisi fungsi cocok dengan SQL lokal.
+- File tersebut hanya diganti namanya menjadi `20261124093623_fix_employee_cross_device_identity_history.sql`. Isi SQL tidak diubah dan **tidak ada migrasi yang dijalankan ulang**.
+
+Setelah koreksi, 60 file lokal memiliki versi yang cocok dengan riwayat remote; **88** migrasi historis remote masih belum memiliki file SQL lokal. Ini tetap merupakan gap dokumentasi/reproducibility, bukan bukti bahwa database produksi sedang rusak. Jangan menjalankan `supabase db push`, reset, atau rekonstruksi dari folder migrasi parsial. Pulihkan SQL historis tepercaya atau siapkan baseline terkontrol sebelum membangun ulang proyek dari nol.
