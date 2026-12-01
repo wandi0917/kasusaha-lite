@@ -43,4 +43,4 @@ jobs:
             -e SUPABASE_DB_URL \
             -e PGCONNECT_TIMEOUT \
             postgres:17 \
-            sh -ceu 'psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -AtF "|" -c "select current_user, current_database(), inet_server_port(), current_setting('''server_version''');"'
+            sh -ceu 'psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -AtF "|" -c "select current_user, current_database(), inet_server_port(), version();"'
