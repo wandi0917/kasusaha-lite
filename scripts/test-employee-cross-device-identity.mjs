@@ -2,7 +2,7 @@ import fs from "node:fs";
 
 const edge = fs.readFileSync("supabase/functions/employee-device-activation/index.ts", "utf8");
 const migration = fs.readFileSync(
-  "supabase/migrations/20261124091800_fix_employee_cross_device_identity_history.sql",
+  "supabase/migrations/20261124093623_fix_employee_cross_device_identity_history.sql",
   "utf8",
 );
 
