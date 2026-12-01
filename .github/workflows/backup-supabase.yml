@@ -47,7 +47,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import os
-          from urllib.parse import urlsplit, unquote
+          from urllib.parse import urlsplit, unquote, parse_qs
 
           value = os.environ["SUPABASE_DB_URL"]
           try:
@@ -62,6 +62,17 @@ jobs:
               raise SystemExit("::error::SUPABASE_DB_URL harus memakai skema postgresql://.")
           if username != "postgres.flvdudmdltjjdjkdngbv":
               raise SystemExit("::error::Username Session Pooler salah. Gunakan username postgres.flvdudmdltjjdjkdngbv; jangan gunakan postgres saja.")
+          # libpq accepts connection parameters in the URI query string. These
+          # can override the authority/path values checked above (for example,
+          # ?user=postgres), so reject overrides for identity and endpoint fields.
+          query_params = parse_qs(parsed.query, keep_blank_values=True)
+          forbidden_overrides = {"user", "host", "port", "dbname", "options", "service"}
+          overrides = sorted(forbidden_overrides.intersection(query_params))
+          if overrides:
+              raise SystemExit(
+                  "::error::SUPABASE_DB_URL tidak boleh memiliki parameter query "
+                  "yang menimpa identitas/koneksi: " + ", ".join(overrides)
+              )
           if parsed.hostname != "aws-0-ap-southeast-1.pooler.supabase.com" or port != 5432 or database != "postgres":
               raise SystemExit("::error::Host, port, atau database Session Pooler tidak sesuai proyek KasUsaha Lite.")
           if not parsed.password:
