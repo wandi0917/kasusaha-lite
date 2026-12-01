@@ -1,0 +1,46 @@
+name: Test Supabase database connection
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - diagnose/supabase-db-connection
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-db-connection-test
+  cancel-in-progress: false
+
+jobs:
+  connection-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check required secret without displaying it
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${SUPABASE_DB_URL:-}" ]]; then
+            echo "::error::GitHub Actions secret SUPABASE_DB_URL belum tersedia."
+            exit 1
+          fi
+          echo "SUPABASE_DB_URL tersedia; nilainya tidak ditampilkan."
+
+      - name: Authenticate and execute read-only SQL
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGCONNECT_TIMEOUT: "15"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The URI is passed only through the process environment/argument;
+          # never print it or enable shell tracing.
+          docker run --rm \
+            -e SUPABASE_DB_URL \
+            -e PGCONNECT_TIMEOUT \
+            postgres:17 \
+            sh -ceu 'psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -AtF "|" -c "select current_user, current_database(), inet_server_port(), version();"'
