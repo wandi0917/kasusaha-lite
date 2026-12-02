@@ -36,7 +36,7 @@ Lakukan pemeriksaan berikut secara berurutan:
 2. Buka **Connect → Session pooler** dan salin URI koneksi yang ditampilkan untuk proyek ini. Pastikan username memakai format `postgres.<project-ref>`, host dan port sesuai URI Session Pooler yang diberikan dashboard, database `postgres`, dan opsi `sslmode=require`.
 3. Perbarui hanya GitHub Actions secret `SUPABASE_DB_URL` dengan URI baru. Jika password mengandung karakter khusus seperti `@`, `:`, `/`, `#`, atau `%`, lakukan URL-encoding pada bagian password sebelum memasukkannya ke URI. Jangan melakukan encoding ganda terhadap URI yang sudah dibentuk.
 4. Jangan menempelkan URI lengkap, password, service-role key, atau passphrase ke issue, commit, log, tangkapan layar publik, maupun percakapan. Periksa secret langsung di GitHub tanpa menampilkan nilainya.
-5. Jalankan workflow diagnostik **Supabase DB connection** secara manual terlebih dahulu. Jika koneksi berhasil, jalankan **Encrypted Supabase backup** secara manual.
+5. Jalankan workflow diagnostik **Test Supabase database connection** secara manual terlebih dahulu. Jika koneksi berhasil, jalankan **Encrypted Supabase backup** secara manual.
 6. Pastikan seluruh langkah backup berhasil dan artifact terenkripsi benar-benar tersedia. Kegagalan workflow diagnostik atau keberadaan jadwal harian saja bukan bukti backup berhasil.
 7. Jika autentikasi tetap gagal, periksa log job GitHub Actions dan log autentikasi Supabase pada waktu percobaan. Jangan mengubah konfigurasi database, role, RLS, atau migration untuk mengatasi kegagalan password.
 
