@@ -48,7 +48,7 @@ jobs:
               raise SystemExit("::error::Username Session Pooler salah.")
           # libpq URI query parameters can override authority/path values.
           # Reject overrides so the validated endpoint is the endpoint used.
-          forbidden_overrides = {"user", "host", "port", "dbname", "options", "service"}
+          forbidden_overrides = {"user", "host", "port", "dbname", "database", "options", "service"}
           overrides = sorted(forbidden_overrides.intersection(query))
           if overrides:
               raise SystemExit(
