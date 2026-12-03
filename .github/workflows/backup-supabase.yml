@@ -77,7 +77,10 @@ jobs:
               raise SystemExit("::error::Host, port, atau database Session Pooler tidak sesuai proyek KasUsaha Lite.")
           if not parsed.password:
               raise SystemExit("::error::Password database pada SUPABASE_DB_URL belum diisi.")
-          print("Session Pooler URI valid. Kredensial tidak ditampilkan.")
+          sslmodes = query_params.get("sslmode", [])
+          if sslmodes != ["require"]:
+              raise SystemExit("::error::SUPABASE_DB_URL harus menetapkan sslmode=require tepat satu kali.")
+          print("Session Pooler URI valid dan SSL diwajibkan. Kredensial tidak ditampilkan.")
           PY
 
       - name: Prepare tools and folders
