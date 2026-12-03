@@ -31,20 +31,34 @@ jobs:
           echo "SUPABASE_DB_URL tersedia; nilainya tidak ditampilkan."
           python3 - <<'PY'
           import os
-          from urllib.parse import urlsplit, parse_qs
+          from urllib.parse import urlsplit, unquote, parse_qs
+
           value = os.environ["SUPABASE_DB_URL"]
           try:
               parsed = urlsplit(value)
               port = parsed.port
               query = parse_qs(parsed.query, keep_blank_values=True)
+              username = unquote(parsed.username or "")
           except ValueError:
               raise SystemExit("::error::SUPABASE_DB_URL bukan PostgreSQL URI yang valid.")
+
           if parsed.scheme not in ("postgres", "postgresql"):
               raise SystemExit("::error::SUPABASE_DB_URL harus memakai skema postgresql://.")
-          if parsed.username != "postgres.flvdudmdltjjdjkdngbv":
+          if username != "postgres.flvdudmdltjjdjkdngbv":
               raise SystemExit("::error::Username Session Pooler salah.")
+          # libpq URI query parameters can override authority/path values.
+          # Reject overrides so the validated endpoint is the endpoint used.
+          forbidden_overrides = {"user", "host", "port", "dbname", "options", "service"}
+          overrides = sorted(forbidden_overrides.intersection(query))
+          if overrides:
+              raise SystemExit(
+                  "::error::SUPABASE_DB_URL tidak boleh memiliki parameter query "
+                  "yang menimpa identitas/koneksi: " + ", ".join(overrides)
+              )
           if parsed.hostname != "aws-0-ap-southeast-1.pooler.supabase.com" or port != 5432 or parsed.path != "/postgres":
               raise SystemExit("::error::Host, port, atau database Session Pooler tidak sesuai proyek KasUsaha Lite.")
+          if not parsed.password:
+              raise SystemExit("::error::Password database pada SUPABASE_DB_URL belum diisi.")
           if query.get("sslmode", []) != ["require"]:
               raise SystemExit("::error::SUPABASE_DB_URL harus menetapkan sslmode=require tepat satu kali.")
           print("Session Pooler URI valid; SSL diwajibkan. Kredensial tidak ditampilkan.")
