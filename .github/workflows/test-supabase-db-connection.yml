@@ -29,6 +29,26 @@ jobs:
             exit 1
           fi
           echo "SUPABASE_DB_URL tersedia; nilainya tidak ditampilkan."
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlsplit, parse_qs
+          value = os.environ["SUPABASE_DB_URL"]
+          try:
+              parsed = urlsplit(value)
+              port = parsed.port
+              query = parse_qs(parsed.query, keep_blank_values=True)
+          except ValueError:
+              raise SystemExit("::error::SUPABASE_DB_URL bukan PostgreSQL URI yang valid.")
+          if parsed.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("::error::SUPABASE_DB_URL harus memakai skema postgresql://.")
+          if parsed.username != "postgres.flvdudmdltjjdjkdngbv":
+              raise SystemExit("::error::Username Session Pooler salah.")
+          if parsed.hostname != "aws-0-ap-southeast-1.pooler.supabase.com" or port != 5432 or parsed.path != "/postgres":
+              raise SystemExit("::error::Host, port, atau database Session Pooler tidak sesuai proyek KasUsaha Lite.")
+          if query.get("sslmode", []) != ["require"]:
+              raise SystemExit("::error::SUPABASE_DB_URL harus menetapkan sslmode=require tepat satu kali.")
+          print("Session Pooler URI valid; SSL diwajibkan. Kredensial tidak ditampilkan.")
+          PY
 
       - name: Authenticate and execute read-only SQL
         env:
