@@ -62,11 +62,10 @@ jobs:
               raise SystemExit("::error::SUPABASE_DB_URL harus memakai skema postgresql://.")
           if username != "postgres.flvdudmdltjjdjkdngbv":
               raise SystemExit("::error::Username Session Pooler salah. Gunakan username postgres.flvdudmdltjjdjkdngbv; jangan gunakan postgres saja.")
-          # libpq accepts connection parameters in the URI query string. These
-          # can override the authority/path values checked above (for example,
-          # ?user=postgres), so reject overrides for identity and endpoint fields.
+          # libpq query parameters can override validated URI authority/path fields.
+          # Keep this deny-list aligned with the database connection diagnostic.
           query_params = parse_qs(parsed.query, keep_blank_values=True)
-          forbidden_overrides = {"user", "host", "port", "dbname", "options", "service"}
+          forbidden_overrides = {"user", "host", "port", "dbname", "database", "options", "service"}
           overrides = sorted(forbidden_overrides.intersection(query_params))
           if overrides:
               raise SystemExit(
