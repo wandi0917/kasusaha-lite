@@ -22,6 +22,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify backup storage script exists and parses
+        shell: bash
+        run: |
+          set -euo pipefail
+          script=".github/scripts/backup-storage.mjs"
+          if [[ ! -f "$script" ]]; then
+            echo "::error::Script backup Storage tidak ditemukan pada commit yang sedang diuji: $script"
+            echo "Pastikan file script ikut ter-commit bersama workflow backup."
+            exit 1
+          fi
+          node --check "$script"
+          echo "Script backup Storage ditemukan dan sintaks Node.js valid."
+
       - name: Validate required secrets
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
