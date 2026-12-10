@@ -335,12 +335,12 @@ if (!/CACHE_PREFIX/.test(sw) || !/request\.method !== 'GET'/.test(sw)) {
 } else pass("service worker limits caching to GET requests");
 
 const precacheAssetUrls = [
-  ...sw.matchAll(/new URL\\('([^']+)', self\\.registration\\.scope\\)/g),
+  ...sw.matchAll(/new URL\('([^']+)', self\.registration\.scope\)/g),
 ]
   .map((match) => match[1])
   .filter((url) => url !== "./");
 const missingPrecacheAssets = precacheAssetUrls.filter((url) => {
-  const relativePath = decodeURIComponent(url.split("?")[0]).replace(/^\\.\\//, "");
+  const relativePath = decodeURIComponent(url.split("?")[0]).replace(/^\.\//, "");
   return relativePath.startsWith("/") || relativePath.split("/").includes("..") || !fs.existsSync(relativePath);
 });
 if (missingPrecacheAssets.length) {
