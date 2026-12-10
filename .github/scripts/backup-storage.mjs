@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -5,6 +6,7 @@ const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const bucket = "product-photos";
 const root = path.resolve("backup/storage");
+const manifestPath = path.resolve("backup/storage-manifest.json");
 
 if (!baseUrl || !serviceKey) {
   throw new Error("SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diatur.");
@@ -117,6 +119,7 @@ async function walk(prefix = "") {
 await walk("");
 
 let totalBytes = 0;
+const objectManifest = [];
 for (const objectPath of files) {
   const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
   const response = await fetchWithRetry(
@@ -137,6 +140,21 @@ for (const objectPath of files) {
   await mkdir(path.dirname(destination), { recursive: true });
   await writeFile(destination, data, { flag: "wx" });
   totalBytes += data.byteLength;
+  objectManifest.push({
+    path: objectPath,
+    bytes: data.byteLength,
+    sha256: createHash("sha256").update(data).digest("hex"),
+  });
 }
 
-console.log(`Storage backup selesai: ${files.length} file, ${totalBytes} byte.`);
+objectManifest.sort((a, b) => a.path.localeCompare(b.path));
+const storageManifest = {
+  format_version: 1,
+  bucket,
+  file_count: objectManifest.length,
+  total_bytes: totalBytes,
+  objects: objectManifest,
+};
+await writeFile(manifestPath, `${JSON.stringify(storageManifest, null, 2)}\n`, { flag: "wx" });
+
+console.log(`Storage backup selesai: ${files.length} file, ${totalBytes} byte; manifest SHA-256 dibuat.`);
