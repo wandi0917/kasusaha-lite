@@ -334,6 +334,21 @@ if (!/CACHE_PREFIX/.test(sw) || !/request\.method !== 'GET'/.test(sw)) {
   fail("service worker cache safety guard missing");
 } else pass("service worker limits caching to GET requests");
 
+const precacheAssetUrls = [
+  ...sw.matchAll(/new URL\\('([^']+)', self\\.registration\\.scope\\)/g),
+]
+  .map((match) => match[1])
+  .filter((url) => url !== "./");
+const missingPrecacheAssets = precacheAssetUrls.filter((url) => {
+  const relativePath = decodeURIComponent(url.split("?")[0]).replace(/^\\.\\//, "");
+  return relativePath.startsWith("/") || relativePath.split("/").includes("..") || !fs.existsSync(relativePath);
+});
+if (missingPrecacheAssets.length) {
+  fail("service worker precache references missing or unsafe local assets: " + missingPrecacheAssets.join(", "));
+} else {
+  pass(precacheAssetUrls.length + " service worker precache assets exist in the repository");
+}
+
 
 if (!/kasusaha_get_business_package_entitlements/.test(html) ||
     !/package-no-full-finance/.test(html) ||
