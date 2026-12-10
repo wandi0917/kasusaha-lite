@@ -169,7 +169,7 @@ jobs:
               "storage_manifest_sha256": sha256(storage_manifest_path),
           }
           (backup / "manifest.json").write_text(
-              json.dumps(manifest, indent=2) + "\\n", encoding="utf-8"
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
           )
           print(
               "Manifest dibuat: database SHA-256, storage manifest SHA-256, "
