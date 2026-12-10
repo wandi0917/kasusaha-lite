@@ -132,22 +132,58 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat > backup/manifest.json <<EOF
-          {
-            "created_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "repository": "$GITHUB_REPOSITORY",
-            "commit": "$GITHUB_SHA",
-            "database_format": "PostgreSQL custom dump",
-            "storage_bucket": "product-photos"
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          backup = Path("backup")
+          database = backup / "database.dump"
+          storage_manifest_path = backup / "storage-manifest.json"
+          if not database.is_file() or not storage_manifest_path.is_file():
+              raise SystemExit("::error::Database dump atau storage manifest tidak ditemukan.")
+
+          storage_manifest = json.loads(storage_manifest_path.read_text(encoding="utf-8"))
+          if storage_manifest.get("format_version") != 1:
+              raise SystemExit("::error::Versi storage manifest tidak didukung.")
+
+          def sha256(path):
+              digest = hashlib.sha256()
+              with path.open("rb") as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                      digest.update(chunk)
+              return digest.hexdigest()
+
+          manifest = {
+              "created_at_utc": datetime.now(timezone.utc).isoformat(),
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "commit": os.environ["GITHUB_SHA"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "database_format": "PostgreSQL custom dump",
+              "database_sha256": sha256(database),
+              "storage_bucket": storage_manifest["bucket"],
+              "storage_file_count": storage_manifest["file_count"],
+              "storage_total_bytes": storage_manifest["total_bytes"],
+              "storage_manifest_sha256": sha256(storage_manifest_path),
           }
-          EOF
+          (backup / "manifest.json").write_text(
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+          )
+          print(
+              "Manifest dibuat: database SHA-256, storage manifest SHA-256, "
+              f"{manifest['storage_file_count']} objek, {manifest['storage_total_bytes']} byte."
+          )
+          PY
+
           archive="$RUNNER_TEMP/kasusaha-supabase-backup.tar.gz"
           encrypted="$RUNNER_TEMP/kasusaha-supabase-backup.tar.gz.gpg"
           passphrase_file="$RUNNER_TEMP/backup-passphrase"
           umask 077
           printf '%s' "$BACKUP_PASSPHRASE" > "$passphrase_file"
           unset BACKUP_PASSPHRASE
-          tar -czf "$archive" -C backup database.dump storage manifest.json
+          tar -czf "$archive" -C backup database.dump storage storage-manifest.json manifest.json
           gpg --batch --yes --pinentry-mode loopback \
             --passphrase-file "$passphrase_file" \
             --symmetric --cipher-algo AES256 \
@@ -157,14 +193,72 @@ jobs:
             --passphrase-file "$passphrase_file" \
             --output "$RUNNER_TEMP/backup-verify.tar.gz" --decrypt "$encrypted"
           tar -tzf "$RUNNER_TEMP/backup-verify.tar.gz" >/dev/null
-          # Validate that the decrypted database dump is a readable PostgreSQL
-          # custom archive, not merely a valid tar/gzip container.
           restore_check_dir="$RUNNER_TEMP/backup-restore-check"
           mkdir -p "$restore_check_dir"
           tar -xzf "$RUNNER_TEMP/backup-verify.tar.gz" -C "$restore_check_dir"
           test -s "$restore_check_dir/database.dump"
           test -s "$restore_check_dir/manifest.json"
+          test -s "$restore_check_dir/storage-manifest.json"
           test -d "$restore_check_dir/storage"
+          python3 - "$restore_check_dir" <<'PY'
+          import hashlib
+          import json
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1]).resolve()
+          database = root / "database.dump"
+          manifest_path = root / "manifest.json"
+          storage_manifest_path = root / "storage-manifest.json"
+          storage_root = (root / "storage").resolve()
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          storage_manifest = json.loads(storage_manifest_path.read_text(encoding="utf-8"))
+
+          def sha256(path):
+              digest = hashlib.sha256()
+              with path.open("rb") as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                      digest.update(chunk)
+              return digest.hexdigest()
+
+          if sha256(database) != manifest.get("database_sha256"):
+              raise SystemExit("::error::SHA-256 database dump tidak cocok.")
+          if sha256(storage_manifest_path) != manifest.get("storage_manifest_sha256"):
+              raise SystemExit("::error::SHA-256 storage manifest tidak cocok.")
+
+          entries = storage_manifest.get("objects")
+          if not isinstance(entries, list):
+              raise SystemExit("::error::Daftar objek Storage tidak valid.")
+          expected = set()
+          total_bytes = 0
+          for entry in entries:
+              relative = Path(entry["path"])
+              if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
+                  raise SystemExit("::error::Path objek Storage tidak aman.")
+              candidate = (storage_root / relative).resolve()
+              if storage_root not in candidate.parents:
+                  raise SystemExit("::error::Path objek Storage keluar dari folder backup.")
+              if not candidate.is_file():
+                  raise SystemExit(f"::error::Objek Storage hilang: {entry['path']}")
+              if candidate.stat().st_size != entry["bytes"] or sha256(candidate) != entry["sha256"]:
+                  raise SystemExit(f"::error::Integritas objek Storage gagal: {entry['path']}")
+              expected.add(relative.as_posix())
+              total_bytes += entry["bytes"]
+
+          actual = {
+              path.relative_to(storage_root).as_posix()
+              for path in storage_root.rglob("*") if path.is_file()
+          }
+          if actual != expected:
+              raise SystemExit("::error::Daftar file Storage tidak sama dengan manifest.")
+          if len(entries) != manifest.get("storage_file_count") or total_bytes != manifest.get("storage_total_bytes"):
+              raise SystemExit("::error::Jumlah atau ukuran objek Storage tidak cocok.")
+          print(
+              f"Integritas terverifikasi: database dump dan {len(entries)} objek Storage "
+              f"({total_bytes} byte), seluruh SHA-256 cocok."
+          )
+          PY
+          # This checks archive readability, not a full database restore.
           docker run --rm \
             -v "$restore_check_dir:/restore:ro" \
             postgres:17 \
