@@ -22,3 +22,14 @@ jobs:
           node-version: 22
       - name: Validate app files
         run: node scripts/validate-app.mjs
+      - name: Test read-only migration drift audit utility
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check scripts/audit-migration-drift.mjs
+          first_version="$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort | head -n 1 | cut -d '_' -f 1)"
+          test -n "$first_version"
+          printf '%s\n' "$first_version" > /tmp/kasusaha-remote-migrations-fixture.txt
+          node scripts/audit-migration-drift.mjs /tmp/kasusaha-remote-migrations-fixture.txt
+          grep -Fq -- "- Versi cocok: **1**" migration-drift-report.md
+          rm -f /tmp/kasusaha-remote-migrations-fixture.txt migration-drift-report.md
