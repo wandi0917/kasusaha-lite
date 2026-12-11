@@ -1,0 +1,64 @@
+name: KasUsaha Lite read-only migration drift audit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 2 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kasusaha-migration-drift-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Verify database URL is configured
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${SUPABASE_DB_URL:-}" ]]; then
+            echo "::error::GitHub secret SUPABASE_DB_URL is not configured."
+            exit 1
+          fi
+          echo "Database connection secret is present; its value will not be displayed."
+
+      - name: Read remote migration versions (read-only transaction)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGOPTIONS: "-c default_transaction_read_only=on"
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            -e SUPABASE_DB_URL \
+            -e PGOPTIONS \
+            postgres:17 \
+            sh -ceu 'psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT version::text FROM supabase_migrations.schema_migrations ORDER BY version;" > supabase-remote-migrations.txt'
+
+      - name: Compare remote versions with main migration files
+        run: |
+          node scripts/audit-migration-drift.mjs supabase-remote-migrations.txt
+          rm -f supabase-remote-migrations.txt
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kasusaha-migration-drift-report
+          path: migration-drift-report.md
+          if-no-files-found: ignore
+          retention-days: 7
