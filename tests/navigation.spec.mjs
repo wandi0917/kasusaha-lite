@@ -1157,3 +1157,41 @@ test('filter laporan marketplace menggunakan tanggal operasional Asia/Jakarta', 
   expect(result.selectedYear).toBe(true);
   expect(result.invalidDate).toBe('');
 });
+
+
+test('laporan Employee menghitung TOTAL PERIODE dari transaksi identitas yang benar', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    financeBusiness = { id: 'fixture-business', name: 'Usaha Uji Laporan', owner_id: 'owner-fixture' };
+    financeMemberRole = 'employee';
+    financeMemberUserId = 'employee-current';
+    financeEmployeeIdentityUserIds = ['employee-current', 'employee-previous'];
+    financeRows = [
+      { id: 'e1', created_by: 'employee-current', created_by_role: 'employee', transaction_type: 'income', transaction_date: '2026-11-08', amount: 100000, description: 'Penjualan A', category: 'Penjualan' },
+      { id: 'e2', created_by: 'employee-current', created_by_role: 'employee', transaction_type: 'income', transaction_date: '2026-11-12', amount: 200000, description: 'Penjualan B', category: 'Penjualan' },
+      { id: 'e3', created_by: 'employee-previous', created_by_role: 'employee', transaction_type: 'income', transaction_date: '2026-11-19', amount: 128500, description: 'Penjualan historis', category: 'Penjualan' },
+      { id: 'owner1', created_by: 'owner-fixture', created_by_role: 'owner', transaction_type: 'income', transaction_date: '2026-11-12', amount: 999000, description: 'Pemasukan Owner', category: 'Penjualan' },
+      { id: 'other1', created_by: 'employee-other', created_by_role: 'employee', transaction_type: 'income', transaction_date: '2026-11-12', amount: 500000, description: 'Karyawan lain', category: 'Penjualan' },
+      { id: 'expense1', created_by: 'employee-current', created_by_role: 'employee', transaction_type: 'expense', transaction_date: '2026-11-12', amount: 400000, description: 'Pengeluaran', category: 'Operasional' },
+      { id: 'outside1', created_by: 'employee-current', created_by_role: 'employee', transaction_type: 'income', transaction_date: '2026-12-01', amount: 700000, description: 'Di luar periode', category: 'Penjualan' },
+    ];
+    financeReportStart.value = '2026-11-08';
+    financeReportEnd.value = '2026-11-19';
+    financeReportCategory.value = 'all';
+    renderFinanceReport();
+    const summaryValues = [...document.querySelectorAll('#financeReportSummary .finance-kpi-value')].map(el => el.textContent);
+    const footer = document.querySelector('#financeReportRows')?.closest('table')?.querySelector('tfoot')?.textContent || '';
+    return {
+      summaryValues,
+      footer,
+      visibleRows: document.querySelectorAll('#financeReportRows tr').length,
+      visibleText: document.querySelector('#financeReportRows')?.textContent || '',
+    };
+  });
+
+  expect(result.summaryValues.join(' ')).toContain('428.500');
+  expect(result.footer).toContain('428.500');
+  expect(result.visibleRows).toBe(3);
+  expect(result.visibleText).not.toContain('Pemasukan Owner');
+  expect(result.visibleText).not.toContain('Karyawan lain');
+  expect(result.visibleText).not.toContain('Di luar periode');
+});
