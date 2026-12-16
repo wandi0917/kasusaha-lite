@@ -1135,3 +1135,25 @@ test('tombol Tutup kamera dipasang ketika panel pemindai barcode dibuka', async 
   await close.click();
   await expect(modal).toBeHidden();
 });
+
+test('filter laporan marketplace menggunakan tanggal operasional Asia/Jakarta', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const createdAt = '2026-12-15T17:30:00.000Z'; // 16 Desember 00:30 WIB
+    const row = { created_at: createdAt };
+    return {
+      jakartaDate: tanggalLokalKasUsaha(new Date(createdAt)),
+      selectedDay: platformFinancePeriodMatch(row, 'day', '2026-12-16'),
+      previousDay: platformFinancePeriodMatch(row, 'day', '2026-12-15'),
+      selectedMonth: platformFinancePeriodMatch(row, 'month', '2026-12-01'),
+      selectedYear: platformFinancePeriodMatch(row, 'year', '2026-01-01'),
+      invalidDate: tanggalLokalKasUsaha('bukan-tanggal'),
+    };
+  });
+
+  expect(result.jakartaDate).toBe('2026-12-16');
+  expect(result.selectedDay).toBe(true);
+  expect(result.previousDay).toBe(false);
+  expect(result.selectedMonth).toBe(true);
+  expect(result.selectedYear).toBe(true);
+  expect(result.invalidDate).toBe('');
+});
