@@ -2598,12 +2598,20 @@ if(!window.__kasusahaOfflineTransitionBound){
 }
 let platformFinanceData=null,platformFinanceBusy=false,platformReconcileBusy=false;
 function setPlatformFinanceStatus(message,isError=false){const el=$('platformFinanceStatus');if(el){el.textContent=message;el.style.color=isError?'#b42318':'';}}
+function tanggalLokalKasUsaha(value=new Date()){
+ const date=value instanceof Date?value:new Date(value);
+ if(Number.isNaN(date.getTime()))return '';
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
+ const fields=Object.fromEntries(parts.filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));
+ return fields.year+'-'+fields.month+'-'+fields.day;
+}
 function platformFinancePeriodMatch(row,period,reference){
  if(period==='all')return true;const raw=row.created_at||row.requested_at;if(!raw||!reference)return false;
  const d=new Date(raw);if(Number.isNaN(d.getTime()))return false;
- if(period==='day')return d.toISOString().slice(0,10)===reference;
- if(period==='month')return d.getFullYear()===Number(reference.slice(0,4))&&d.getMonth()+1===Number(reference.slice(5,7));
- if(period==='year')return d.getFullYear()===Number(reference.slice(0,4));return true;
+ const localDate=tanggalLokalKasUsaha(d);if(!localDate)return false;
+ if(period==='day')return localDate===reference;
+ if(period==='month')return localDate.slice(0,7)===reference.slice(0,7);
+ if(period==='year')return localDate.slice(0,4)===reference.slice(0,4);return true;
 }
 function platformFinanceCell(tr,value){const td=document.createElement('td');td.textContent=value==null||value===''?'—':String(value);tr.appendChild(td);}
 function renderKeuanganMarketplace(){
@@ -2626,7 +2634,7 @@ async function muatKeuanganMarketplace(){
   const {data,error}=await sb.functions.invoke('platform-marketplace-finance',{method:'GET'});if(error)throw error;if(!data||data.authorized!==true)throw new Error(data?.error||'Akses ditolak.');
   platformFinanceData=data;const s=data.summary||{},metrics=[['Komisi kotor',s.gross_commission],['Komisi ditahan untuk pemeriksaan',s.commission_held_for_review],['Pembalikan refund',s.refund_reversals],['Penyesuaian',s.adjustments],['Komisi bersih yang dihitung',s.total_commission_net],['Sudah dicairkan',s.total_paid_out],['Belum dicairkan',s.available_not_paid_out]];
   const wrap=$('platformFinanceMetrics');wrap.replaceChildren();metrics.forEach(([label,value])=>{const card=document.createElement('div');card.className='finance-metric';const title=document.createElement('div');title.className='small';title.textContent=label;const amount=document.createElement('strong');amount.style.fontSize='20px';amount.textContent=format(value);card.append(title,amount);wrap.appendChild(card);});
-  $('platformFinanceContent').hidden=false;if(!$('platformFinanceDate').value)$('platformFinanceDate').value=new Date().toISOString().slice(0,10);renderKeuanganMarketplace();
+  $('platformFinanceContent').hidden=false;if(!$('platformFinanceDate').value)$('platformFinanceDate').value=tanggalLokalKasUsaha();renderKeuanganMarketplace();
   setPlatformFinanceStatus('Laporan berhasil dimuat. Hak akses diverifikasi server. Diperbarui: '+new Date(data.generated_at||Date.now()).toLocaleString('id-ID'));
  }catch(e){platformFinanceData=null;$('platformFinanceContent').hidden=true;setPlatformFinanceStatus('Laporan gagal dimuat: '+String(e.message||e).slice(0,200),true);console.warn(e);}finally{platformFinanceBusy=false;}
 }
