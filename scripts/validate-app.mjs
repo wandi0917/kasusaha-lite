@@ -1197,9 +1197,9 @@ for (const [ok, message] of publicMarketplaceAnonymousEvaluationChecks) {
 
 const pwaReleaseRefreshChecks = [
   [/meta name="kasusaha-build" content="2026-11-08-kasir-thermal-receipts-1"/.test(html), "production build marker must identify the cashier thermal receipt release"],
-  [/const CACHE_NAME = CACHE_PREFIX \\+ 'v71';/.test(sw), "PWA service worker cache version must advance to refresh installed app shells"],
-  [/await cache\\.addAll\\(\\[appRoot\\.href\\]\\)/.test(sw), "PWA installation must precache the required app shell independently"],
-  [/Promise\\.allSettled\\(optionalShellAssets\\.map/.test(sw), "optional PWA assets must not block service-worker installation when one fetch fails"],
+  [sw.includes("const CACHE_NAME = CACHE_PREFIX + 'v71';"), "PWA service worker cache version must advance to refresh installed app shells"],
+  [sw.includes("await cache.addAll([appRoot.href]);"), "PWA installation must precache the required app shell independently"],
+  [sw.includes("Promise.allSettled(optionalShellAssets.map"), "optional PWA assets must not block service-worker installation when one fetch fails"],
 ];
 for (const [ok, message] of pwaReleaseRefreshChecks) {
   if (ok) pass(message);
