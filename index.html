@@ -6882,7 +6882,8 @@ function renderFinanceReport(){
  const openingRows=isEmployee?[]:visibleRows.filter(r=>r.transaction_date<bounds.start);
  const sumType=(items,type)=>items.filter(r=>r.transaction_type===type).reduce((sum,r)=>sum+Number(r.amount||0),0);
  const openingBalance=isEmployee?0:sumType(openingRows,'income')-sumType(openingRows,'expense');
- const periodIncome=sumType(allPeriodRows,'income');
+ const employeePeriodRows=isEmployee?rows:allPeriodRows;
+ const periodIncome=sumType(employeePeriodRows,'income');
  const periodExpense=isEmployee?0:sumType(allPeriodRows,'expense');
  const netCash=periodIncome-periodExpense;
  const closingBalance=openingBalance+netCash;
@@ -6891,7 +6892,7 @@ function renderFinanceReport(){
   summary.replaceChildren();
   const cards=isEmployee?[
    ['Pemasukan saya',format(periodIncome),'Pemasukan yang dicatat akun Anda pada periode'],
-   ['Jumlah transaksi saya',String(allPeriodRows.length),'Transaksi pemasukan akun Anda']
+   ['Jumlah transaksi saya',String(employeePeriodRows.length),'Transaksi pemasukan akun Anda sesuai filter periode dan kategori']
   ]:[
    ['Saldo awal periode',format(openingBalance),'Saldo kumulatif sebelum tanggal mulai'],
    ['Total pemasukan',format(periodIncome),'Semua pemasukan usaha pada periode'],
