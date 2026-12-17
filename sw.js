@@ -1,7 +1,7 @@
 /* KasUsaha Lite PWA service worker. Only caches the app shell and its banner; never caches Supabase, checkout, or payment API responses. */
 'use strict';
 const CACHE_PREFIX = 'kasusaha-lite-shell-';
-const CACHE_NAME = CACHE_PREFIX + 'v70';
+const CACHE_NAME = CACHE_PREFIX + 'v71';
 const appRoot = new URL('./', self.registration.scope);
 const manifestUrl = new URL('manifest.webmanifest', self.registration.scope);
 const iconUrl = new URL('icons/kasusaha-icon.svg', self.registration.scope);
@@ -20,7 +20,14 @@ const cachedScriptUrls = [supabaseScriptUrl, ...barcodeScriptUrls];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll([appRoot.href, manifestUrl.href, iconUrl.href, bannerUrl.href, cashierPreviewUrl.href, dashboardPromoUrl.href]);
+    // The app shell is required for offline startup. Optional assets must not
+    // prevent installation when a slow or partially failing network drops one image.
+    await cache.addAll([appRoot.href]);
+    const optionalShellAssets = [manifestUrl.href, iconUrl.href, bannerUrl.href, cashierPreviewUrl.href, dashboardPromoUrl.href];
+    await Promise.allSettled(optionalShellAssets.map(async assetUrl => {
+      const response = await fetch(new Request(assetUrl, { cache: 'reload' }));
+      if (response && response.ok) await cache.put(assetUrl, response);
+    }));
     // Cache script klasik pihak ketiga untuk mempercepat pemuatan PWA.
     // Respons opaque dari CDN dapat disimpan dan dipakai ulang oleh browser.
     await Promise.allSettled(cachedScriptUrls.map(async scriptUrl => {
