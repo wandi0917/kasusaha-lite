@@ -31,13 +31,13 @@ jobs:
           drift_fixture="/tmp/kasusaha-remote-migrations-drift.txt"
           trap 'rm -f "$matched_fixture" "$drift_fixture" migration-drift-report.md' EXIT
 
-          mapfile -t local_versions < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\\n' | sed 's/_.*//' | sort)
+          mapfile -t local_versions < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sed 's/_.*//' | sort)
           test "${#local_versions[@]}" -gt 0
-          printf '%s\\n' "${local_versions[@]}" > "$matched_fixture"
+          printf '%s\n' "${local_versions[@]}" > "$matched_fixture"
           node scripts/audit-migration-drift.mjs "$matched_fixture"
           grep -Fq -- "- Versi cocok: **${#local_versions[@]}**" migration-drift-report.md
 
-          printf '%s\\n' "00000000000000" > "$drift_fixture"
+          printf '%s\n' "00000000000000" > "$drift_fixture"
           if node scripts/audit-migration-drift.mjs "$drift_fixture"; then
             echo "::error::Migration drift fixture unexpectedly passed."
             exit 1
