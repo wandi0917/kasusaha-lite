@@ -66,5 +66,6 @@ if (localDuplicates.length || remoteDuplicates.length) {
   console.error("Duplicate migration versions detected.");
   process.exitCode = 1;
 } else if (localOnly.length || remoteOnly.length) {
-  console.warn("Migration version differences detected. Review the generated report; no database changes were made.");
+  console.error("Migration version drift detected. Review migration-drift-report.md and reconcile the schema history before release. No database changes were made.");
+  process.exitCode = 1;
 }
